@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}Smog Map of Pakistan{% endblock %}
+
+{% block head %}
+{% load static %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+
+{% block content %}
+<header class="page-hero compact">
+    <div class="container">
+        <span class="eyebrow">Map view</span>
+        <h1>Smog map of Pakistan</h1>
+        <p class="lead">Each marker shows the current AQI. Click a city to see details and open its dashboard.</p>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        <section class="grid dash-mid">
+            <article class="card reveal" style="padding: 8px"><div id="map" role="application" aria-label="Map of cities with AQI"></div></article>
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>Cities</h3><span class="sub">sorted by AQI</span></div>
+                <ol class="rank-list" id="city-list">
+                    {% for c in cards|dictsortreversed:"aqi" %}
+                    <li><a class="rank-item" href="#" data-slug="{{ c.city_slug }}">
+                        <span class="name">{{ c.city }}<small>{{ c.level }} · PM2.5 {{ c.pm25 }}</small></span>
+                        <span class="aqi-pill" style="background: {{ c.color }}">{{ c.aqi }}</span>
+                    </a></li>
+                    {% endfor %}
+                </ol>
+                <h4 class="mt-3" style="font-size: 14px">Legend</h4>
+                <div class="legend mt-1">
+                    {% for l in levels %}<span><i style="background: {{ l.color }}"></i>{{ l.name }}</span>{% endfor %}
+                </div>
+            </article>
+        </section>
+    </div>
+</main>
+{{ cards|json_script:"map-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script>
+(function () {
+    var cities = JSON.parse(document.getElementById('map-data').textContent);
+    var map = L.map('map', { scrollWheelZoom: false }).setView([30.2, 70.5], 5.4);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 18
+    }).addTo(map);
+
+    var markers = {};
+    cities.forEach(function (c) {
+        var icon = L.divIcon({
+            className: '', iconSize: [46, 46], iconAnchor: [23, 23],
+            html: '<div class="map-pin" style="background:' + c.color + '">' + c.aqi + '</div>'
+        });
+        var popup = '<div style="min-width:190px"><b style="font-size:15px">' + c.city + '</b><br>' +
+            '<span style="display:inline-block;margin:6px 0;padding:3px 8px;border-radius:7px;color:#fff;background:' + c.color + '">AQI ' + c.aqi + ' · ' + c.level + '</span><br>' +
+            'PM2.5: <b>' + c.pm25 + '</b> µg/m³<br>Temp: ' + c.temperature + ' °C · Humidity: ' + Math.round(c.humidity) + '%<br>' +
+            '<i>' + c.advice + '</i><br><a href="/?city=' + c.city_slug + '">Open dashboard →</a></div>';
+        markers[c.city_slug] = L.marker([c.lat, c.lng], { icon: icon }).addTo(map).bindPopup(popup);
+    });
+
+    document.querySelectorAll('#city-list [data-slug]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            var m = markers[a.dataset.slug];
+            map.flyTo(m.getLatLng(), 8, { duration: .8 });
+            m.openPopup();
+        });
+    });
+})();
+</script>
+{% endblock %}

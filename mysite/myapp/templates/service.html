@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}About the Project{% endblock %}
+
+{% block content %}
+<header class="page-hero">
+    <div class="container">
+        <span class="eyebrow">About the project</span>
+        <h1>Smog Detector</h1>
+        <p class="lead">A web-based smog and air quality monitoring system for Pakistan. One project, two courses: <b style="color:#fff">Web Engineering</b> (the website, database, REST API, accounts and admin panel) and <b style="color:#fff">Artificial Intelligence</b> (the trained smog prediction model).</p>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        <section class="grid grid-4">
+            <article class="card feature reveal"><div class="ico">📊</div><h3>Live dashboard</h3><p>Latest AQI, PM2.5, PM10, CO, NO₂, temperature and humidity. Refreshes automatically.</p></article>
+            <article class="card feature reveal"><div class="ico">🎨</div><h3>AQI colour meter</h3><p>Gauge and meter drawn with HTML and CSS in six colour levels.</p></article>
+            <article class="card feature reveal"><div class="ico">📈</div><h3>Charts &amp; history</h3><p>Line and bar charts for 24 hours, 7 days and 30 days.</p></article>
+            <article class="card feature reveal"><div class="ico">🩺</div><h3>Health advice</h3><p>Tips for each level, including children and asthma patients.</p></article>
+            <article class="card feature reveal"><div class="ico">🔔</div><h3>Smog alerts</h3><p>Warning banner on the site and an email when AQI crosses your limit.</p></article>
+            <article class="card feature reveal"><div class="ico">⚖️</div><h3>City comparison</h3><p>Compare two or more cities side by side.</p></article>
+            <article class="card feature reveal"><div class="ico">🗺️</div><h3>Map view</h3><p>Map of Pakistan with clickable coloured city markers.</p></article>
+            <article class="card feature reveal"><div class="ico">✦</div><h3>AI predictor</h3><p>Trained regression model predicts the daily PM2.5 level.</p></article>
+            <article class="card feature reveal"><div class="ico">👤</div><h3>User accounts</h3><p>Sign up, log in, favourite cities and alert settings.</p></article>
+            <article class="card feature reveal"><div class="ico">🛠️</div><h3>Admin panel</h3><p>Manage cities, users, readings, logs and alert limits.</p></article>
+            <article class="card feature reveal"><div class="ico">🔌</div><h3>REST API</h3><p>Air quality data and AI predictions in JSON for other apps.</p></article>
+            <article class="card feature reveal"><div class="ico">📱</div><h3>Responsive</h3><p>Works on mobile, tablet and desktop.</p></article>
+        </section>
+
+        <section class="grid grid-2 mt-3">
+            <article class="card card-pad reveal">
+                <div class="card-head"><h2>System architecture</h2><span class="sub">three-tier</span></div>
+                <div class="arch">
+                    <div class="tier" style="background:#1d7655">Presentation layer<small>HTML5 templates, CSS3 (Flexbox, Grid, media queries), JavaScript, Chart.js, Leaflet</small></div>
+                    <div class="down">↓</div>
+                    <div class="tier" style="background:#4f46e5">Application layer<small>Django views (MVT pattern), AQI service, AI model service, alert service, REST API</small></div>
+                    <div class="down">↓</div>
+                    <div class="tier" style="background:#0f1d1a">Data layer<small>SQLite database through the Django ORM + trained .pkl model file</small></div>
+                </div>
+            </article>
+            <article class="card card-pad reveal">
+                <div class="card-head"><h2>How it works</h2></div>
+                <div class="advice-grid">
+                    <div class="advice-row"><span class="ico">1</span><div><b>Collect</b><span>A scheduled task fetches readings from the AQICN API every hour (demo data when no API key is set).</span></div></div>
+                    <div class="advice-row"><span class="ico">2</span><div><b>Process</b><span>Values are validated and the AQI is calculated.</span></div></div>
+                    <div class="advice-row"><span class="ico">3</span><div><b>Store</b><span>Each reading is saved with its city and time.</span></div></div>
+                    <div class="advice-row"><span class="ico">4</span><div><b>Display</b><span>Views send data to the pages; the REST API returns JSON.</span></div></div>
+                    <div class="advice-row"><span class="ico">5</span><div><b>Alert</b><span>If AQI crosses a limit, a banner is shown and an email is sent.</span></div></div>
+                    <div class="advice-row"><span class="ico">✦</span><div><b>Predict</b><span>The AI model estimates the daily PM2.5 level from the day's reading statistics.</span></div></div>
+                </div>
+            </article>
+        </section>
+
+        <article class="card card-pad mt-3 reveal">
+            <div class="card-head"><h2>Team</h2></div>
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>Member</th><th>Roll No.</th><th>Responsibility</th></tr></thead>
+                    <tbody>
+                        <tr><td><b>Zubair Aslam</b></td><td>106</td><td>Project lead, backend and REST API</td></tr>
+                        <tr><td><b>Abdul Rehman</b></td><td>117</td><td>HTML/CSS design, dashboard, charts</td></tr>
+                        <tr><td><b>Ahsan Qadeer</b></td><td>086</td><td>Database, authentication and alerts</td></tr>
+                        <tr><td><b>Hussnain Iftikhar</b></td><td>105</td><td>Data integration, testing and documentation</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </div>
+</main>
+{% endblock %}

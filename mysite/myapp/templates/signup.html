@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Sign up{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+    <aside class="auth-side">
+        <span class="eyebrow">Free account</span>
+        <h2 class="mt-1">Know before you go outside.</h2>
+        <p>Get an email as soon as the AQI in your city crosses the limit you choose.</p>
+        <ul><li>Five cities: Lahore, Faisalabad, Karachi, Islamabad, Multan</li><li>Health tips for children and asthma patients</li><li>Passwords stored as salted hashes (PBKDF2)</li></ul>
+    </aside>
+    <section class="auth-form">
+        <div class="auth-card">
+            <h1>Create your account</h1>
+            <p class="sub">It takes less than a minute.</p>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}<ul class="form-errors">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                {% for field in form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-block">Sign up</button>
+            </form>
+            <p class="muted mt-3" style="text-align:center">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+        </div>
+    </section>
+</div>
+{% endblock %}

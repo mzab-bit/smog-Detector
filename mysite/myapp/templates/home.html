@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ city.name }} Air Quality Dashboard{% endblock %}
+
+{% block content %}
+<header class="page-hero">
+    <div class="container">
+        <div class="hero-row">
+            <div>
+                <span class="eyebrow"><span class="live-dot"></span> Live dashboard · auto-refresh</span>
+                <h1>How clean is the air in {{ city.name }}?</h1>
+                <p class="lead">Real-time AQI, smog alerts, health advice and an AI estimate of today's PM2.5 for five cities in Pakistan.</p>
+            </div>
+            {% if demo_mode %}<span class="demo-chip" title="No AQICN API token set — realistic simulated readings are shown">● Demo data (simulated)</span>{% endif %}
+        </div>
+        <nav class="city-tabs mt-3" aria-label="Choose city">
+            {% for c in cards %}
+                <a class="city-tab {% if c.city_slug == city.slug %}active{% endif %}" href="?city={{ c.city_slug }}">
+                    <span class="dot" style="background:{{ c.color }}"></span>{{ c.city }} <b>{{ c.aqi }}</b>
+                </a>
+            {% endfor %}
+        </nav>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        {% if show_alert %}
+        <div class="smog-alert reveal" role="alert">
+            <span class="icon" aria-hidden="true">⚠️</span>
+            <div>
+                <strong>Smog alert for {{ city.name }}: AQI {{ latest.aqi }} — {{ level.name }}</strong>
+                <span>AQI is above the warning limit of {{ city.alert_limit }}. {{ level.general }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if latest %}
+        <section class="grid dash-top">
+            <article class="card aqi-hero reveal" style="--level-soft: {{ level.color }}33">
+                <div class="aqi-hero-top">
+                    <span class="loc">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ level.color }}" stroke-width="2.2"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+                        {{ city.name }}, Pakistan
+                    </span>
+                    {% if user.is_authenticated %}
+                        <form method="post" action="{% url 'toggle_favourite' city.slug %}">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button class="fav-btn {% if is_favourite %}on{% endif %}" type="submit">{% if is_favourite %}★ Favourite{% else %}☆ Add to favourites{% endif %}</button>
+                        </form>
+                    {% else %}
+                        <a class="fav-btn" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">☆ Save city</a>
+                    {% endif %}
+                </div>
+
+                <div class="aqi-body">
+                    <div class="gauge-wrap">
+                        <div class="gauge" aria-hidden="true">
+                            <div class="gauge-arc"></div>
+                            <div class="gauge-needle" id="gauge-needle" style="--angle: -90deg" data-pct="{{ meter_pct }}"></div>
+                        </div>
+                        <div class="gauge-value">
+                            <div class="aqi-number" id="aqi-value" style="color: {{ level.color }}">{{ latest.aqi }}</div>
+                            <div class="aqi-unit">US AQI</div>
+                        </div>
+                    </div>
+                    <div class="aqi-status">
+                        <span class="level-badge" id="aqi-level" style="background: {{ level.color }}">{{ level.name }}</span>
+                        <h2 id="aqi-advice">{{ level.advice }}</h2>
+                        <p>{{ level.general }}</p>
+                        <div class="aqi-meta">
+                            <span>Main pollutant <b>{{ latest.main_pollutant }}</b></span>
+                            <span>Updated <b id="aqi-time">{{ city.latest_reading.recorded_at|date:"d M, h:i A" }}</b></span>
+                            <span>Source <b>{{ latest.source }}</b></span>
+                        </div>
+                        {% if latest.is_stale %}<p class="small mt-1" style="color:#b45309">⚠ Showing the last saved reading — live data is not available right now.</p>{% endif %}
+                    </div>
+                </div>
+
+                <div class="level-scale" aria-label="AQI colour meter">
+                    <div class="level-track">
+                        {% for l in levels %}<span style="background: {{ l.color }}"></span>{% endfor %}
+                        <i class="level-marker" style="left: {{ meter_pct }}%; background: {{ level.color }}"></i>
+                    </div>
+                    <div class="level-labels">
+                        {% for l in levels %}<span>{{ l.name }}<br>{{ l.min }}–{% if forloop.last %}500{% else %}{{ l.max }}{% endif %}</span>{% endfor %}
+                    </div>
+                </div>
+            </article>
+
+            <article class="card card-pad reveal">
+                <div class="card-head">
+                    <h2>Pollutants &amp; weather</h2>
+                    <span class="sub">Current hour</span>
+                </div>
+                <div class="metrics">
+                    {% for m in metrics %}
+                    <div class="metric">
+                        <div class="metric-label"><span>{{ m.label }}</span>{% if m.sub is not None %}<span style="color: {{ m.color }}">AQI {{ m.sub }}</span>{% endif %}</div>
+                        <div class="metric-value" data-metric="{{ m.key }}">{{ m.value|default:"—" }} <small>{{ m.unit }}</small></div>
+                        <div class="metric-bar"><span style="width: {{ m.pct }}%; background: {{ m.color }}"></span></div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+        </section>
+
+        <section class="grid dash-mid mt-2">
+            <article class="card card-pad reveal">
+                <div class="card-head">
+                    <div>
+                        <h2>Last 24 hours</h2>
+                        <span class="sub">Hourly AQI in {{ city.name }}{% if history_24h.summary %} · min {{ history_24h.summary.min }} · max {{ history_24h.summary.max }}{% endif %}</span>
+                    </div>
+                    <a class="btn btn-outline btn-sm" href="{% url 'history' %}?city={{ city.slug }}">Full history →</a>
+                </div>
+                <div class="chart-box"><canvas id="chart24"></canvas></div>
+            </article>
+
+            {% if ai %}
+            <article class="card ai-card reveal">
+                <span class="tag">✦ AI model</span>
+                <h3>Today's PM2.5, predicted by our model</h3>
+                <p class="ai-sub">The trained regression model reads the statistics of the last {{ ai.features.count }} hourly readings (min, max, Q1, Q3, std. dev.) and estimates the daily PM2.5 level.</p>
+                <div class="ai-compare">
+                    <div><small>AI prediction</small><strong>{{ ai.pm25 }} <em>µg/m³</em></strong><small>AQI {{ ai.aqi }} · {{ ai.level.name }}</small></div>
+                    <div><small>Measured 24h average</small><strong>{{ ai.measured_avg }} <em>µg/m³</em></strong><small>from saved readings</small></div>
+                </div>
+                <a class="btn-ai" href="{% url 'predict' %}?city={{ city.slug }}">Open AI predictor →</a>
+            </article>
+            {% endif %}
+        </section>
+
+        <section class="grid grid-3 mt-2">
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>Health advice now</h3><span class="level-badge" style="background: {{ level.color }}; padding: 4px 9px; font-size: 11px">{{ level.name }}</span></div>
+                <div class="advice-grid">
+                    <div class="advice-row"><span class="ico">🧍</span><div><b>Everyone</b><span>{{ level.general }}</span></div></div>
+                    <div class="advice-row"><span class="ico">🧒</span><div><b>Children &amp; elderly</b><span>{{ level.children }}</span></div></div>
+                    <div class="advice-row"><span class="ico">🫁</span><div><b>Asthma patients</b><span>{{ level.asthma }}</span></div></div>
+                    <div class="advice-row"><span class="ico">😷</span><div><b>Mask</b><span>{% if level.mask %}Wear an N95 mask outdoors.{% else %}Not needed.{% endif %}</span></div></div>
+                </div>
+            </article>
+
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>City ranking</h3><a class="sub" href="{% url 'compare' %}">Compare →</a></div>
+                <ol class="rank-list">
+                    {% for c in ranked %}
+                    <li><a class="rank-item" href="?city={{ c.city_slug }}">
+                        <span class="pos">{{ forloop.counter }}</span>
+                        <span class="name">{{ c.city }}<small>{{ c.level }}</small></span>
+                        <span class="aqi-pill" style="background: {{ c.color }}">{{ c.aqi }}</span>
+                    </a></li>
+                    {% endfor %}
+                </ol>
+                <a class="btn btn-outline btn-block btn-sm mt-2" href="{% url 'map' %}">🗺 View on map</a>
+            </article>
+
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>AQI calculator</h3><span class="sub">PM2.5 → AQI</span></div>
+                <p class="muted small" id="pm25-help">Enter a PM2.5 concentration (µg/m³) to see its AQI using the US EPA 2024 breakpoints.</p>
+                <form method="post" class="mt-2" action="?city={{ city.slug }}">
+                    {% csrf_token %}
+                    <div class="calc-row">
+                        {{ form.pm25 }}
+                        <button class="btn" type="submit">Calculate</button>
+                    </div>
+                    {% if form.pm25.errors %}<ul class="errorlist" id="aqi-error">{% for e in form.pm25.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </form>
+                <div class="calc-result {% if aqi_result %}is-visible{% endif %}" style="background: {{ aqi_result.level.color|default:'#22c55e' }}" aria-live="polite">
+                    <div><small>Estimated AQI</small><br><b>{{ aqi_result.category }}</b></div>
+                    <strong>{{ aqi_result.value }}</strong>
+                </div>
+                {% if not user.is_authenticated %}
+                <div class="advice-row mt-2"><span class="ico">🔔</span><div><b>Get smog alerts by email</b><span><a href="{% url 'signup' %}">Create a free account</a> and set your own AQI limit.</span></div></div>
+                {% else %}
+                <div class="advice-row mt-2"><span class="ico">🔔</span><div><b>Your alerts</b><span><a href="{% url 'account' %}">Manage favourite cities and alert limits</a></span></div></div>
+                {% endif %}
+            </article>
+        </section>
+        {% else %}
+            <div class="card empty">No readings yet. Run <code>python manage.py seed_data</code>.</div>
+        {% endif %}
+    </div>
+</main>
+{{ history_24h.line|json_script:"history-data" }}
+{% endblock %}
+
+{% block scripts %}
+{% load static %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+    // animate the gauge needle
+    var needle = document.getElementById('gauge-needle');
+    if (needle) {
+        setTimeout(function () { needle.style.setProperty('--angle', (-90 + parseFloat(needle.dataset.pct) * 1.8) + 'deg'); }, 150);
+    }
+
+    // 24 hour chart
+    var data = JSON.parse(document.getElementById('history-data').textContent || '[]');
+    var canvas = document.getElementById('chart24');
+    if (canvas && data.length && window.Chart) {
+        var colorFor = function (a) {
+            return a <= 50 ? '#22c55e' : a <= 100 ? '#eab308' : a <= 150 ? '#f97316' : a <= 200 ? '#ef4444' : a <= 300 ? '#a855f7' : '#881337';
+        };
+        var ctx = canvas.getContext('2d');
+        var grad = ctx.createLinearGradient(0, 0, 0, 300);
+        grad.addColorStop(0, 'rgba(239, 68, 68, .28)');
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.map(function (d) { return d.label; }),
+                datasets: [{
+                    label: 'AQI', data: data.map(function (d) { return d.aqi; }), fill: true, backgroundColor: grad,
+                    tension: .35, borderWidth: 3, pointRadius: 3, pointHoverRadius: 6,
+                    pointBackgroundColor: data.map(function (d) { return colorFor(d.aqi); }), pointBorderColor: '#fff',
+                    segment: { borderColor: function (c) { return colorFor(c.p1.parsed.y); } }
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: function (c) { return 'PM2.5: ' + data[c.dataIndex].pm25 + ' µg/m³'; } } } },
+                scales: { y: { beginAtZero: true, grid: { color: '#eef1ed' } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } } }
+            }
+        });
+    }
+
+    // auto-refresh: ask the REST API for the latest reading every 60 seconds
+    var slug = '{{ city.slug|escapejs }}';
+    var shown = '{{ latest.recorded_at|escapejs }}';
+    setInterval(function () {
+        fetch('/api/cities/' + slug + '/latest/').then(function (r) { return r.json(); }).then(function (d) {
+            if (d.recorded_at && d.recorded_at !== shown) { window.location.reload(); }
+        }).catch(function () {});
+    }, 60000);
+})();
+</script>
+{% endblock %}

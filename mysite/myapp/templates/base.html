@@ -1,0 +1,84 @@
+{% load static %}{% with url_name=request.resolver_match.url_name %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smog Detector — live air quality (AQI), smog alerts, health advice and AI predictions for Pakistani cities.">
+    <title>{% block title %}Smog Detector{% endblock %} · Smog Detector</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'hawa-lahore.svg' %}">
+    <link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">
+    <link rel="stylesheet" href="{% static 'CSS/site.css' %}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="site-nav" aria-label="Main navigation">
+        <div class="container nav-inner">
+            <a class="brand" href="{% url 'home' %}" aria-label="Smog Detector home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M19.5 4.5C12 4.5 6 6.4 6 12.5c0 3 2.2 5 5 5 6.2 0 8.5-6 8.5-13Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M4 20c2.8-4.1 6.1-7.1 11-10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </span>
+                <span class="brand-copy"><span class="brand-name">Smog Detector</span><span class="brand-caption">AIR QUALITY · PAKISTAN</span></span>
+            </a>
+
+            <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu">
+            <label for="nav-toggle" class="nav-burger" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </label>
+
+            <div class="nav-menu">
+                <div class="nav-links">
+                    <a href="{% url 'home' %}" class="{% if url_name == 'home' %}active{% endif %}">Dashboard</a>
+                    <a href="{% url 'history' %}" class="{% if url_name == 'history' %}active{% endif %}">History</a>
+                    <a href="{% url 'compare' %}" class="{% if url_name == 'compare' %}active{% endif %}">Compare</a>
+                    <a href="{% url 'map' %}" class="{% if url_name == 'map' %}active{% endif %}">Map</a>
+                    <a href="{% url 'predict' %}" class="nav-ai {% if url_name == 'predict' %}active{% endif %}">AI Predict</a>
+                    <a href="{% url 'health' %}" class="{% if url_name == 'health' %}active{% endif %}">Health</a>
+                    <a href="{% url 'service' %}" class="{% if url_name == 'service' %}active{% endif %}">About</a>
+                    <a href="{% url 'contact' %}" class="{% if url_name == 'contact' %}active{% endif %}">Contact</a>
+                </div>
+                <div class="nav-actions">
+                    {% if user.is_authenticated %}
+                        <a class="btn-ghost-light" href="{% url 'account' %}">👤 {{ user.first_name|default:user.username|truncatechars:16 }}</a>
+                        {% if user.is_staff %}<a class="btn-ghost-light" href="{% url 'admin:index' %}">Admin</a>{% endif %}
+                        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn-ghost-light" type="submit">Log out</button></form>
+                    {% else %}
+                        <a class="btn-ghost-light" href="{% url 'login' %}">Log in</a>
+                        <a class="btn-solid" href="{% url 'signup' %}">Get alerts</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    {% if messages %}
+        <div class="messages" role="status">
+            {% for message in messages %}
+                <div class="msg {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+
+    {% block footer %}
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <span>© 2026 Smog Detector — Web Engineering &amp; AI semester project{% if demo_mode %} · Demo data mode{% endif %}</span>
+            <span>
+                <a href="{% url 'health' %}">Health advice</a>
+                <a href="{% url 'api_index' %}">REST API</a>
+                <a href="{% url 'admin:index' %}">Admin</a>
+            </span>
+        </div>
+    </footer>
+    {% endblock %}
+
+    <script>
+        // hide flash messages after a few seconds
+        setTimeout(function () {
+            document.querySelectorAll('.msg').forEach(function (m) { m.style.transition = 'opacity .5s'; m.style.opacity = 0; setTimeout(function () { m.remove(); }, 600); });
+        }, 4500);
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>{% endwith %}

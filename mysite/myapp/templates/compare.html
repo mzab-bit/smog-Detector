@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}Compare Cities{% endblock %}
+
+{% block content %}
+<header class="page-hero">
+    <div class="container">
+        <span class="eyebrow">City comparison</span>
+        <h1>Compare air quality side by side</h1>
+        <p class="lead">Pick two or more cities to compare their current AQI and the last 7 days.</p>
+        <form method="get" class="mt-3" id="compare-form">
+            <div class="check-chips">
+                {% for c in all_cities %}
+                <label><input type="checkbox" name="cities" value="{{ c.slug }}" {% if c.slug in chosen %}checked{% endif %} onchange="this.form.submit()"><span>{{ c.name }}</span></label>
+                {% endfor %}
+            </div>
+            <noscript><button class="btn mt-2" type="submit">Compare</button></noscript>
+        </form>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        <section class="grid grid-{% if rows|length >= 3 %}3{% else %}2{% endif %}">
+            {% for r in rows %}
+            <article class="card card-pad compare-card reveal" style="border-top: 5px solid {{ r.latest.color }}">
+                <div class="card-head">
+                    <h3>{{ r.city.name }}</h3>
+                    <span class="level-badge" style="background: {{ r.latest.color }}; padding: 4px 9px; font-size: 11px">{{ r.latest.level }}</span>
+                </div>
+                <div class="big" style="color: {{ r.latest.color }}">{{ r.latest.aqi }}</div>
+                <p class="muted small mt-1">{{ r.latest.advice }}</p>
+                <div class="grid grid-2 mt-2" style="gap: 10px">
+                    <div class="metric"><div class="metric-label">PM2.5</div><div class="metric-value" style="font-size: 20px">{{ r.latest.pm25 }} <small>µg/m³</small></div></div>
+                    <div class="metric"><div class="metric-label">PM10</div><div class="metric-value" style="font-size: 20px">{{ r.latest.pm10|floatformat:0 }} <small>µg/m³</small></div></div>
+                    <div class="metric"><div class="metric-label">Temp</div><div class="metric-value" style="font-size: 20px">{{ r.latest.temperature }} <small>°C</small></div></div>
+                    <div class="metric"><div class="metric-label">7-day avg</div><div class="metric-value" style="font-size: 20px">{{ r.summary.avg }} <small>AQI</small></div></div>
+                </div>
+                <a class="btn btn-outline btn-sm btn-block mt-2" href="{% url 'home' %}?city={{ r.city.slug }}">Open dashboard →</a>
+            </article>
+            {% endfor %}
+        </section>
+
+        <article class="card card-pad mt-2 reveal">
+            <div class="card-head"><h2>Daily average AQI — last 7 days</h2></div>
+            <div class="chart-box tall"><canvas id="compareChart"></canvas></div>
+        </article>
+
+        <article class="card card-pad mt-2 reveal">
+            <div class="card-head"><h3>Comparison table</h3></div>
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>City</th><th>AQI now</th><th>Level</th><th>PM2.5</th><th>Humidity</th><th>7-day min</th><th>7-day max</th><th>Unhealthy hours</th></tr></thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td><b>{{ r.city.name }}</b></td>
+                            <td><span class="aqi-pill" style="background: {{ r.latest.color }}">{{ r.latest.aqi }}</span></td>
+                            <td>{{ r.latest.level }}</td>
+                            <td>{{ r.latest.pm25 }}</td>
+                            <td>{{ r.latest.humidity|floatformat:0 }}%</td>
+                            <td>{{ r.summary.min }}</td>
+                            <td>{{ r.summary.max }}</td>
+                            <td>{{ r.summary.hours_unhealthy }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </div>
+</main>
+{{ chart|json_script:"compare-data" }}
+{% endblock %}
+
+{% block scripts %}
+{% load static %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+    var chart = JSON.parse(document.getElementById('compare-data').textContent);
+    var palette = ['#1d7655', '#6366f1', '#f97316', '#ec4899', '#0ea5e9'];
+    new Chart(document.getElementById('compareChart'), {
+        type: 'bar',
+        data: {
+            labels: chart.labels,
+            datasets: chart.series.map(function (s, i) {
+                return { label: s.name, data: s.values, backgroundColor: palette[i % palette.length], borderRadius: 6 };
+            })
+        },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } },
+            scales: { y: { beginAtZero: true, grid: { color: '#eef1ed' }, title: { display: true, text: 'AQI' } }, x: { grid: { display: false } } } }
+    });
+})();
+</script>
+{% endblock %}

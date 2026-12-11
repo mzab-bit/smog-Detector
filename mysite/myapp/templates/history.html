@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ city.name }} AQI History{% endblock %}
+
+{% block content %}
+<header class="page-hero">
+    <div class="container">
+        <span class="eyebrow">Charts &amp; history</span>
+        <h1>{{ city.name }} air quality history</h1>
+        <p class="lead">Every reading is saved in the database. Switch between the last 24 hours, 7 days and 30 days to see how smog builds up.</p>
+        <nav class="city-tabs mt-3" aria-label="Choose city">
+            {% for c in nav_cities %}
+                <a class="city-tab {% if c.slug == city.slug %}active{% endif %}" href="?city={{ c.slug }}&range={{ range_key }}">{{ c.name }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        {% if data.summary %}
+        <div class="stat-row reveal">
+            <div class="stat"><small>Average AQI</small><strong>{{ data.summary.avg }}</strong></div>
+            <div class="stat"><small>Lowest AQI</small><strong style="color:#16a34a">{{ data.summary.min }}</strong></div>
+            <div class="stat"><small>Highest AQI</small><strong style="color:#dc2626">{{ data.summary.max }}</strong></div>
+            <div class="stat"><small>Unhealthy hours (AQI &gt; 150)</small><strong>{{ data.summary.hours_unhealthy }} <span class="muted small">/ {{ data.summary.count }}</span></strong></div>
+        </div>
+        {% endif %}
+
+        <article class="card card-pad mt-2 reveal">
+            <div class="card-head">
+                <div>
+                    <h2>AQI trend</h2>
+                    <span class="sub">{% if range_key == '30d' %}Daily average AQI (from 24-hour PM2.5 average){% else %}Hourly AQI readings{% endif %}</span>
+                </div>
+                <div class="segmented" role="tablist">
+                    {% for key, label in ranges %}
+                        <a href="?city={{ city.slug }}&range={{ key }}" class="{% if key == range_key %}active{% endif %}">{{ label }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="chart-box tall"><canvas id="lineChart"></canvas></div>
+        </article>
+
+        <section class="grid grid-2 mt-2">
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>Daily average vs. peak AQI</h3></div>
+                <div class="chart-box"><canvas id="barChart"></canvas></div>
+            </article>
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>PM2.5 concentration</h3><span class="sub">µg/m³</span></div>
+                <div class="chart-box"><canvas id="pmChart"></canvas></div>
+            </article>
+        </section>
+
+        <p class="muted small mt-2">Chart data is also available as JSON: <a href="{% url 'api_city_history' city.slug %}?range={{ range_key }}">/api/cities/{{ city.slug }}/history/?range={{ range_key }}</a>. The official daily AQI uses 24-hour PM2.5 averages, so hourly values are estimates.</p>
+    </div>
+</main>
+{{ data|json_script:"history-data" }}
+{% endblock %}
+
+{% block scripts %}
+{% load static %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById('history-data').textContent);
+    var colorFor = function (a) {
+        return a <= 50 ? '#22c55e' : a <= 100 ? '#eab308' : a <= 150 ? '#f97316' : a <= 200 ? '#ef4444' : a <= 300 ? '#a855f7' : '#881337';
+    };
+    Chart.defaults.font.family = '"Plus Jakarta Sans", system-ui, sans-serif';
+    var grid = { color: '#eef1ed' };
+
+    var line = data.line;
+    var many = line.length > 60;
+    new Chart(document.getElementById('lineChart'), {
+        type: 'line',
+        data: {
+            labels: line.map(function (d) { return d.label; }),
+            datasets: [{
+                label: 'AQI', data: line.map(function (d) { return d.aqi; }), tension: .3, borderWidth: many ? 2 : 3,
+                pointRadius: many ? 0 : 3, fill: true, backgroundColor: 'rgba(249, 115, 22, .08)',
+                pointBackgroundColor: line.map(function (d) { return colorFor(d.aqi); }),
+                segment: { borderColor: function (c) { return colorFor(c.p1.parsed.y); } }
+            }]
+        },
+        options: { maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' },
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, grid: grid }, x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } } } }
+    });
+
+    var daily = data.daily;
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels: daily.map(function (d) { return d.label; }),
+            datasets: [
+                { label: 'Daily average AQI', data: daily.map(function (d) { return d.avg_aqi; }), backgroundColor: daily.map(function (d) { return colorFor(d.avg_aqi); }), borderRadius: 6 },
+                { label: 'Peak AQI', data: daily.map(function (d) { return d.max_aqi; }), backgroundColor: 'rgba(15, 29, 26, .12)', borderRadius: 6 }
+            ]
+        },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } },
+            scales: { y: { beginAtZero: true, grid: grid }, x: { grid: { display: false } } } }
+    });
+
+    new Chart(document.getElementById('pmChart'), {
+        type: 'line',
+        data: {
+            labels: line.map(function (d) { return d.label; }),
+            datasets: [{ label: 'PM2.5', data: line.map(function (d) { return d.pm25; }), borderColor: '#6366f1', backgroundColor: 'rgba(99, 102, 241, .1)', fill: true, tension: .3, pointRadius: 0, borderWidth: 2 }]
+        },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, grid: grid }, x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } } } }
+    });
+})();
+</script>
+{% endblock %}

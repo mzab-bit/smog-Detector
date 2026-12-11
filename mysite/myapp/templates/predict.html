@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}AI Smog Predictor{% endblock %}
+
+{% block content %}
+<header class="page-hero" style="background: radial-gradient(900px 380px at 90% -10%, rgba(168, 85, 247, .35), transparent 60%), radial-gradient(800px 300px at 0% 0%, rgba(99, 102, 241, .3), transparent 60%), linear-gradient(180deg, #0f0d2e, #1e1b4b);">
+    <div class="container">
+        <span class="eyebrow" style="color: #c4b5fd">✦ Artificial Intelligence module</span>
+        <h1>AI Smog Predictor</h1>
+        <p class="lead" style="color: #c7d2fe">Our machine-learning model (trained in the AI course and saved as a <code>.pkl</code> file) predicts the daily PM2.5 level of Lahore from six statistics of the day's readings. The prediction is converted to AQI with health advice.</p>
+        <div class="city-tabs mt-3">
+            <span class="muted small" style="color:#a5b4fc; align-self:center">Auto-fill from last 24 h:</span>
+            {% for c in cities %}
+                <a class="city-tab {% if source_city and c.slug == source_city.slug %}active{% endif %}" href="?city={{ c.slug }}">{{ c.name }}</a>
+            {% endfor %}
+        </div>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        <section class="grid dash-top">
+            <article class="card card-pad reveal">
+                <div class="card-head">
+                    <div><h2>Model input</h2><span class="sub">Statistics of one day's PM2.5 readings (µg/m³)</span></div>
+                </div>
+                {% if source_city %}<p class="advice-row small" style="margin-bottom:14px; display:block">✓ Filled with the last 24 hourly readings of <b>{{ source_city.name }}</b>. Press Predict.</p>{% endif %}
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<ul class="form-errors">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    <div class="feature-grid">
+                        {% for field in feature_fields %}
+                        <div class="form-group">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            <div class="help">{{ field.help_text }}</div>
+                            {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-group">
+                        <label for="{{ form.city.id_for_label }}">City (optional — compares the prediction with measured data)</label>
+                        {{ form.city }}
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap">
+                        <button class="btn btn-violet" type="submit">✦ Predict smog level</button>
+                        <button class="btn btn-outline" type="button" id="example-btn">Use example values</button>
+                    </div>
+                </form>
+            </article>
+
+            <div class="grid" style="align-content: start">
+                {% if result %}
+                <article class="result-card reveal" style="background: linear-gradient(150deg, {{ result.level.color }}, {{ result.level.color }}cc)">
+                    <div class="unit">Predicted daily PM2.5</div>
+                    <div class="value">{{ result.pm25 }}</div>
+                    <div class="unit">µg/m³ → US AQI <b style="font-size:18px">{{ result.aqi }}</b></div>
+                    <div class="cat">{{ result.level.name }}</div>
+                    <p class="mt-2" style="opacity:.95">{{ result.level.general }}</p>
+                    {% if result.measured_avg %}<p class="small mt-1" style="opacity:.85">Measured 24-hour average in {{ result.city.name }}: <b>{{ result.measured_avg }} µg/m³</b></p>{% endif %}
+                </article>
+                <article class="card card-pad reveal">
+                    <h3 style="font-size:16px">What to do</h3>
+                    <div class="advice-grid mt-2">
+                        <div class="advice-row"><span class="ico">🧒</span><div><b>Children &amp; elderly</b><span>{{ result.level.children }}</span></div></div>
+                        <div class="advice-row"><span class="ico">🫁</span><div><b>Asthma patients</b><span>{{ result.level.asthma }}</span></div></div>
+                    </div>
+                </article>
+                {% else %}
+                <article class="card card-pad reveal" style="text-align:center">
+                    <div style="font-size:46px">✦</div>
+                    <h3 class="mt-1">Your prediction will appear here</h3>
+                    <p class="muted mt-1">Enter the six values, pick a city above to auto-fill them, or use the example values.</p>
+                </article>
+                {% endif %}
+
+                {% if recent %}
+                <article class="card card-pad reveal">
+                    <div class="card-head"><h3 style="font-size:16px">Recent predictions</h3><span class="sub">saved in database</span></div>
+                    <ol class="rank-list">
+                        {% for p in recent %}
+                        <li class="rank-item" style="padding:7px 4px">
+                            <span class="name">{{ p.predicted_pm25|floatformat:1 }} µg/m³<small>{{ p.city.name|default:"No city" }} · {{ p.created_at|timesince }} ago</small></span>
+                            <span class="aqi-pill" style="background: {% if p.predicted_aqi <= 50 %}#22c55e{% elif p.predicted_aqi <= 100 %}#eab308{% elif p.predicted_aqi <= 150 %}#f97316{% elif p.predicted_aqi <= 200 %}#ef4444{% elif p.predicted_aqi <= 300 %}#a855f7{% else %}#881337{% endif %}">{{ p.predicted_aqi }}</span>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </article>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if info %}
+        <h2 class="section-title">How the AI model works</h2>
+        <section class="grid grid-2">
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>ML pipeline</h3><span class="sub">lahore_smog_regression_model.pkl</span></div>
+                <div class="pipeline">
+                    <div class="step">Daily readings<small>PM2.5 dataset</small></div><span class="arrow">→</span>
+                    <div class="step">6 features<small>min · max · Q1 · Q3 · σ · count</small></div><span class="arrow">→</span>
+                    <div class="step">{{ info.preprocessing }}<small>z = (x − mean) / std</small></div><span class="arrow">→</span>
+                    <div class="step">{{ info.algorithm }}<small>y = b + Σ wᵢ·zᵢ</small></div><span class="arrow">→</span>
+                    <div class="step">PM2.5 → AQI<small>EPA breakpoints</small></div>
+                </div>
+                <div class="advice-grid mt-3">
+                    <div class="advice-row"><span class="ico">1</span><div><b>Training (AI course)</b><span>Historical Lahore PM2.5 data was grouped by day, and the model learned how the daily statistics relate to the daily PM2.5 level. Model and scaler were saved with <code>joblib</code>.</span></div></div>
+                    <div class="advice-row"><span class="ico">2</span><div><b>Deployment (this website)</b><span>Django loads the <code>.pkl</code> file once, scales the inputs with the same StandardScaler and calls <code>model.predict()</code>.</span></div></div>
+                    <div class="advice-row"><span class="ico">3</span><div><b>Web service</b><span>The same model is available as JSON at <a href="{% url 'api_predict' %}?min=60&max=260&q1=110&q3=190&stdev=55&count=24">/api/predict/</a>.</span></div></div>
+                </div>
+            </article>
+            <article class="card card-pad reveal">
+                <div class="card-head"><h3>Feature weights</h3><span class="sub">intercept b = {{ info.intercept }}</span></div>
+                <p class="muted small" style="margin-bottom:10px">Coefficients on the standardized features. A bigger bar means the feature has more influence on the prediction; red means a negative weight.</p>
+                {% for f in info.features %}
+                <div class="imp-row">
+                    <span><b>{{ f.label }}</b></span>
+                    <div class="imp-bar"><span class="{% if f.coef < 0 %}neg{% endif %}" style="width: {{ f.importance }}%"></span></div>
+                    <span class="small" style="text-align:right">{{ f.coef }}</span>
+                </div>
+                {% endfor %}
+                <div class="table-wrap mt-2">
+                    <table class="data small">
+                        <thead><tr><th>Feature</th><th>Training mean</th><th>Training std</th><th>Share</th></tr></thead>
+                        <tbody>{% for f in info.features %}<tr><td>{{ f.name }}</td><td>{{ f.mean }}</td><td>{{ f.scale }}</td><td>{{ f.importance }}%</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+        <p class="muted small mt-2">This is an estimate from a linear regression model, not an official air quality reading.</p>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('example-btn').addEventListener('click', function () {
+    var example = { min: 62, max: 268, q1: 118, q3: 196, stdev: 54, count: 24 };
+    Object.keys(example).forEach(function (k) { var el = document.getElementById('id_' + k); if (el) el.value = example[k]; });
+});
+</script>
+{% endblock %}

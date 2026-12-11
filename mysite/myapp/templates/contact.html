@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block title %}Contact{% endblock %}
+
+{% block content %}
+<header class="page-hero compact">
+    <div class="container">
+        <span class="eyebrow">Contact</span>
+        <h1>Get in touch</h1>
+        <p class="lead">Questions, feedback or a city you want us to add? Send us a message.</p>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        <section class="grid dash-mid">
+            <article class="card card-pad reveal">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="form-group">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="btn">Send message</button>
+                </form>
+            </article>
+            <article class="card card-pad reveal">
+                <h3>Smog Detector team</h3>
+                <div class="advice-grid mt-2">
+                    <div class="advice-row"><span class="ico">📍</span><div><b>Location</b><span>Lahore, Pakistan</span></div></div>
+                    <div class="advice-row"><span class="ico">✉️</span><div><b>Messages</b><span>Saved securely and read by the admin in the admin panel.</span></div></div>
+                    <div class="advice-row"><span class="ico">🔌</span><div><b>Developers</b><span>Use our <a href="{% url 'api_index' %}">REST API</a> to get air quality data in JSON.</span></div></div>
+                </div>
+            </article>
+        </section>
+    </div>
+</main>
+{% endblock %}

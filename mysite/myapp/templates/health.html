@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Health Advice{% endblock %}
+
+{% block content %}
+<header class="page-hero compact">
+    <div class="container">
+        <span class="eyebrow">Health advice</span>
+        <h1>What each AQI level means for you</h1>
+        <p class="lead">Air quality is grouped into six levels (US EPA, PM2.5 breakpoints updated 2024). Children, elderly people and asthma patients are most at risk.</p>
+    </div>
+</header>
+
+<main class="page-body">
+    <div class="container">
+        <section class="grid grid-3">
+            {% for l in levels %}
+            <article class="card level-card reveal">
+                <div class="band" style="background: {{ l.color }}">
+                    <h3>{{ l.name }}</h3><span>{{ l.min }}–{% if forloop.last %}500{% else %}{{ l.max }}{% endif %}</span>
+                </div>
+                <div class="body">
+                    <p><b>{{ l.advice }}</b> {{ l.general }}</p>
+                    <div class="advice-row"><span class="ico">🧒</span><div><b>Children &amp; elderly</b><span>{{ l.children }}</span></div></div>
+                    <div class="advice-row"><span class="ico">🫁</span><div><b>Asthma patients</b><span>{{ l.asthma }}</span></div></div>
+                    <div class="advice-row"><span class="ico">😷</span><div><b>Mask</b><span>{% if l.mask %}Wear an N95 mask outdoors.{% else %}Not needed.{% endif %}</span></div></div>
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+
+        <article class="card card-pad mt-3 reveal">
+            <div class="card-head"><h2>How AQI is calculated</h2></div>
+            <p>For each pollutant we use the US EPA breakpoint table and linear interpolation:</p>
+            <p class="mt-2" style="padding:16px; border-radius:12px; background:#f5f3ff; color:#3730a3; font-family:var(--display); font-size:18px; text-align:center">AQI = (I<sub>high</sub> − I<sub>low</sub>) ÷ (C<sub>high</sub> − C<sub>low</sub>) × (C − C<sub>low</sub>) + I<sub>low</sub></p>
+            <p class="muted mt-2">C is the measured concentration, C<sub>low</sub> and C<sub>high</sub> are the limits of its range, and I<sub>low</sub> and I<sub>high</sub> are the matching AQI limits. PM2.5, PM10, CO and NO₂ each get their own sub-index; the highest one is reported as the AQI.</p>
+            <div class="table-wrap mt-2">
+                <table class="data">
+                    <thead><tr><th>AQI</th><th>PM2.5 (µg/m³)</th><th>Level</th><th>Advice</th></tr></thead>
+                    <tbody>
+                        <tr><td>0–50</td><td>0.0–9.0</td><td><span class="aqi-pill" style="background:#22c55e">Good</span></td><td>Safe for everyone</td></tr>
+                        <tr><td>51–100</td><td>9.1–35.4</td><td><span class="aqi-pill" style="background:#eab308">Moderate</span></td><td>Sensitive people take care</td></tr>
+                        <tr><td>101–150</td><td>35.5–55.4</td><td><span class="aqi-pill" style="background:#f97316">USG</span></td><td>Children and elderly limit outdoor time</td></tr>
+                        <tr><td>151–200</td><td>55.5–125.4</td><td><span class="aqi-pill" style="background:#ef4444">Unhealthy</span></td><td>Wear a mask, avoid outdoor exercise</td></tr>
+                        <tr><td>201–300</td><td>125.5–225.4</td><td><span class="aqi-pill" style="background:#a855f7">Very unhealthy</span></td><td>Stay indoors</td></tr>
+                        <tr><td>301+</td><td>225.5+</td><td><span class="aqi-pill" style="background:#881337">Hazardous</span></td><td>Emergency, do not go out</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </div>
+</main>
+{% endblock %}
